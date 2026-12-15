@@ -13,6 +13,7 @@ import { getPostBySlug, getCommentsByPostId } from "@/lib/sanity/client";
 import CommentSection from "@/components/CommentSection";
 import ScreenshotGallery from "@/components/blog/screenshotGallery";
 import PpfPatcher from "@/components/blog/ppfPatcher";
+import { PATCHER_CATEGORY_SLUGS } from "@/lib/sanity/patcherCategories";
 
 const STATIC_IMAGES = [
   {
@@ -292,7 +293,10 @@ export default function Post(props) {
                   )
               )}
             </div>
-            {post.ppfPatcher?.patches?.some(patch => patch?.url) && (
+            {post.ppfPatcher?.patches?.some(patch => patch?.url) &&
+              post.categories?.some(category =>
+                PATCHER_CATEGORY_SLUGS.includes(category?.slug?.current)
+              ) && (
               <PpfPatcher patcher={post.ppfPatcher} />
             )}
           </div>
