@@ -5,8 +5,8 @@
 // and like patches the post document (viewCount/likes), the webhook fired on
 // almost every visit and every page had to be regenerated again and again,
 // blowing the Vercel "ISR Writes" quota. Now only the affected pages are purged.
-// The webhook filter in Sanity should also ignore view/like-only changes:
-//   _type in ["post", "author", "category", "settings"] && !delta::changedOnly((viewCount, likes))
+// The webhook filter in Sanity should also ignore view/like/download-only changes:
+//   _type in ["post", "author", "category", "settings"] && !delta::changedOnly((viewCount, likes, downloadCount))
 // Projection:
 //   {_type, "slug": slug.current}
 

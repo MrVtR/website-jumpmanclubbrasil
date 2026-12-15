@@ -43,6 +43,51 @@ const STATIC_IMAGES = [
   },
 ];
 
+// sessionStorage that never throws (private mode, blocked storage...).
+const storage = {
+  get(key) {
+    try {
+      return window.sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(key, value) {
+    try {
+      window.sessionStorage.setItem(key, value);
+    } catch {}
+  },
+  remove(key) {
+    try {
+      window.sessionStorage.removeItem(key);
+    } catch {}
+  },
+};
+
+// Adds 1 to the post's download counter in Sanity. `target` is what was
+// downloaded (a download link or the patcher): each one counts once per browser
+// session, so clicking the same link again doesn't inflate the number.
+function countDownload(postId, target) {
+  const countedKey = `downloaded:${postId}:${target}`;
+  if (!postId || storage.get(countedKey)) return;
+  storage.set(countedKey, "1");
+
+  // keepalive: the request still finishes if the click leaves the page.
+  fetch("/api/post/updateDownloads", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ postId }),
+    keepalive: true,
+  })
+    .then(response => {
+      if (!response.ok) throw new Error("Failed to update downloads");
+    })
+    .catch(error => {
+      console.error("Error updating downloads:", error);
+      storage.remove(countedKey); // Not counted: count it on the next click
+    });
+}
+
 export default function Post(props) {
   const { post } = props;
   const slug = post?.slug;
@@ -74,25 +119,6 @@ export default function Post(props) {
   useEffect(() => {
     const countedKey = `viewed:${post._id}`;
     const countKey = `views:${post._id}`;
-    const storage = {
-      get(key) {
-        try {
-          return window.sessionStorage.getItem(key);
-        } catch {
-          return null;
-        }
-      },
-      set(key, value) {
-        try {
-          window.sessionStorage.setItem(key, value);
-        } catch {}
-      },
-      remove(key) {
-        try {
-          window.sessionStorage.removeItem(key);
-        } catch {}
-      },
-    };
 
     if (storage.get(countedKey)) {
       // Already counted in this session: show the latest number we know
@@ -272,6 +298,13 @@ export default function Post(props) {
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex justify-center"
+                        onClick={() => countDownload(post._id, image.linkKey)}
+                        onAuxClick={event => {
+                          // Middle click (open in a new tab)
+                          if (event.button === 1) {
+                            countDownload(post._id, image.linkKey);
+                          }
+                        }}
                       >
                         <img
                           src={image.src}
@@ -297,7 +330,10 @@ export default function Post(props) {
               post.categories?.some(category =>
                 PATCHER_CATEGORY_SLUGS.includes(category?.slug?.current)
               ) && (
-              <PpfPatcher patcher={post.ppfPatcher} />
+              <PpfPatcher
+                patcher={post.ppfPatcher}
+                onDownload={() => countDownload(post._id, "ppfPatcher")}
+              />
             )}
           </div>
           <div className="mt-10 flex justify-center">

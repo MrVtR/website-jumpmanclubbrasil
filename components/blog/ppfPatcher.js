@@ -16,8 +16,10 @@ import {
  * visitor's own file (see lib/ppf.js), so a 2 GB image is ready in seconds.
  *
  * `patcher` is the post's `ppfPatcher` field (see lib/sanity/schemas/post.js).
+ * `onDownload` is called when the patched ISO is handed to the visitor (the
+ * automatic download and each click on the "Baixar" button).
  */
-export default function PpfPatcher({ patcher }) {
+export default function PpfPatcher({ patcher, onDownload }) {
   const patches = useMemo(
     () => (patcher?.patches || []).filter((patch) => patch?.url),
     [patcher]
@@ -175,6 +177,7 @@ export default function PpfPatcher({ patcher }) {
       document.body.appendChild(link);
       link.click();
       link.remove();
+      onDownload?.();
     } catch (err) {
       if (signal.aborted) return;
       console.error(err);
@@ -391,6 +394,7 @@ export default function PpfPatcher({ patcher }) {
             <a
               href={result.url}
               download={result.name}
+              onClick={() => onDownload?.()}
               className="mt-3 inline-block rounded-xl bg-green-600 px-4 py-2.5 font-semibold text-white shadow hover:bg-green-700"
             >
               Baixar {result.name} ({formatBytes(result.size)})
