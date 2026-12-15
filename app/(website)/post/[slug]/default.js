@@ -12,6 +12,7 @@ import AuthorCard from "@/components/blog/authorCard";
 import { getPostBySlug, getCommentsByPostId } from "@/lib/sanity/client";
 import CommentSection from "@/components/CommentSection";
 import ScreenshotGallery from "@/components/blog/screenshotGallery";
+import PpfPatcher from "@/components/blog/ppfPatcher";
 
 const STATIC_IMAGES = [
   {
@@ -291,6 +292,9 @@ export default function Post(props) {
                   )
               )}
             </div>
+            {post.ppfPatcher?.patches?.some(patch => patch?.url) && (
+              <PpfPatcher patcher={post.ppfPatcher} />
+            )}
           </div>
           <div className="mt-10 flex justify-center">
             <Link prefetch={false}
