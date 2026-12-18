@@ -17,7 +17,7 @@ function srcSetFor(image, widths) {
 
 /** Width / height of the image as shown (Sanity crop applied). */
 function aspectRatioOf(image) {
-  const match = /-(d+)x(d+)-/.exec(image?.asset?._ref || "");
+  const match = /-(\d+)x(\d+)-/.exec(image?.asset?._ref || "");
   if (!match) return 16 / 9;
   const crop = image.crop || {};
   const width = Number(match[1]) * (1 - (crop.left || 0) - (crop.right || 0));
@@ -140,7 +140,7 @@ function Lightbox({ slides, index, onNavigate, onClose }) {
         alt={image.alt || `Screenshot ${index + 1}`}
         // As big as the screen allows (small images are scaled up too), keeping
         // the proportions; the side space is left for the arrows on desktop.
-        className="h-auto [--side:2rem] sm:[--side:9rem]"
+        className="h-auto object-contain [--side:2rem] sm:[--side:9rem]"
         style={{
           width: `min(calc(100vw - var(--side)), calc((100vh - 7rem) * ${ratio}))`,
           aspectRatio: String(ratio),
