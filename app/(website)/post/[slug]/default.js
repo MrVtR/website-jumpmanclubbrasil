@@ -13,6 +13,7 @@ import { getPostBySlug, getCommentsByPostId } from "@/lib/sanity/client";
 import CommentSection from "@/components/CommentSection";
 import ScreenshotGallery from "@/components/blog/screenshotGallery";
 import PpfPatcher from "@/components/blog/ppfPatcher";
+import ShortRichText, { hasShortRichText } from "@/components/blog/shortRichText";
 import { PATCHER_CATEGORY_SLUGS } from "@/lib/sanity/patcherCategories";
 
 const STATIC_IMAGES = [
@@ -20,26 +21,31 @@ const STATIC_IMAGES = [
     src: "/static/image1.webp",
     linkKey: "downloadLink1",
     captionKey: "caption1",
+    observationKey: "observation1",
   },
   {
     src: "/static/image2.webp",
     linkKey: "downloadLink2",
     captionKey: "caption2",
+    observationKey: "observation2",
   },
   {
     src: "/static/image3.webp",
     linkKey: "downloadLink3",
     captionKey: "caption3",
+    observationKey: "observation3",
   },
   {
     src: "/static/image4.webp",
     linkKey: "downloadLink4",
     captionKey: "caption4",
+    observationKey: "observation4",
   },
   {
     src: "/static/image5.webp",
     linkKey: "downloadLink5",
     captionKey: "caption5",
+    observationKey: "observation5",
   },
 ];
 
@@ -321,6 +327,11 @@ export default function Post(props) {
                         >
                           {post[image.captionKey]}
                         </figcaption>
+                      )}
+                      {hasShortRichText(post[image.observationKey]) && (
+                        <div className="mt-1 max-w-xs text-center text-sm text-gray-600 dark:text-gray-400">
+                          <ShortRichText value={post[image.observationKey]} />
+                        </div>
                       )}
                     </div>
                   )

@@ -9,34 +9,9 @@ import {
   formatBytes,
   parsePpf,
 } from "@/lib/ppf";
-import { PortableText } from "@portabletext/react";
-
-// A patch description is rich text (bold, italic, links); older posts still
-// hold a plain string. It sits inside the checkbox's <label>, so blocks are
-// <span>s, not <p>s. Clicking a link opens it without toggling the checkbox.
-const descriptionComponents = {
-  block: { normal: ({ children }) => <span className="block">{children}</span> },
-  marks: {
-    link: ({ children, value }) => {
-      const external = !value?.href?.startsWith("/");
-      return (
-        <a
-          href={value?.href}
-          target={external ? "_blank" : undefined}
-          rel={external ? "noopener noreferrer" : undefined}
-          className="font-medium text-red-600 underline hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
-        >
-          {children}
-        </a>
-      );
-    },
-  },
-};
-
-function hasDescription(description) {
-  if (typeof description === "string") return description.trim() !== "";
-  return Array.isArray(description) && description.length > 0;
-}
+// A patch description is rich text with links. It sits inside the checkbox's
+// <label>: clicking a link opens it without toggling the checkbox.
+import ShortRichText, { hasShortRichText } from "@/components/blog/shortRichText";
 
 /**
  * Applies the post's PPF patches to the visitor's ISO, entirely in the browser:
@@ -317,16 +292,9 @@ export default function PpfPatcher({ patcher, onDownload }) {
                         {formatBytes(patch.size)}
                       </span>
                     )}
-                    {hasDescription(patch.description) && (
+                    {hasShortRichText(patch.description) && (
                       <span className="mt-0.5 block text-sm text-gray-600 dark:text-gray-400">
-                        {typeof patch.description === "string" ? (
-                          patch.description
-                        ) : (
-                          <PortableText
-                            value={patch.description}
-                            components={descriptionComponents}
-                          />
-                        )}
+                        <ShortRichText value={patch.description} />
                       </span>
                     )}
                   </span>
