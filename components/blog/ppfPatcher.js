@@ -198,11 +198,11 @@ export default function PpfPatcher({ patcher, onDownload }) {
   return (
     <section className="not-prose my-10 w-full rounded-2xl border border-gray-200 bg-white/70 p-5 text-gray-800 shadow-sm dark:border-gray-700 dark:bg-gray-900/60 dark:text-gray-200 sm:p-6">
       <h2 className="text-center text-2xl font-bold tracking-tight">
-        Aplicar o patch no navegador
+        Aplique seu patch de tradução direto pelo navegador!
       </h2>
       <p className="mx-auto mt-2 max-w-prose text-center text-sm text-gray-600 dark:text-gray-400">
-        Sua ISO não é enviada para lugar nenhum: tudo acontece aqui no seu
-        computador. Só os patches são baixados.
+        Sua ISO não é enviada para lugar nenhum e você não precisa se preocupar em baixar programas extras: tudo acontece aqui no seu
+        computador pelo nosso website.
       </p>
 
       {/* 1. ISO */}
