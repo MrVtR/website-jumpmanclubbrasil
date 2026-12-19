@@ -9,6 +9,34 @@ import {
   formatBytes,
   parsePpf,
 } from "@/lib/ppf";
+import { PortableText } from "@portabletext/react";
+
+// A patch description is rich text (bold, italic, links); older posts still
+// hold a plain string. It sits inside the checkbox's <label>, so blocks are
+// <span>s, not <p>s. Clicking a link opens it without toggling the checkbox.
+const descriptionComponents = {
+  block: { normal: ({ children }) => <span className="block">{children}</span> },
+  marks: {
+    link: ({ children, value }) => {
+      const external = !value?.href?.startsWith("/");
+      return (
+        <a
+          href={value?.href}
+          target={external ? "_blank" : undefined}
+          rel={external ? "noopener noreferrer" : undefined}
+          className="font-medium text-red-600 underline hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+        >
+          {children}
+        </a>
+      );
+    },
+  },
+};
+
+function hasDescription(description) {
+  if (typeof description === "string") return description.trim() !== "";
+  return Array.isArray(description) && description.length > 0;
+}
 
 /**
  * Applies the post's PPF patches to the visitor's ISO, entirely in the browser:
@@ -289,9 +317,16 @@ export default function PpfPatcher({ patcher, onDownload }) {
                         {formatBytes(patch.size)}
                       </span>
                     )}
-                    {patch.description && (
+                    {hasDescription(patch.description) && (
                       <span className="mt-0.5 block text-sm text-gray-600 dark:text-gray-400">
-                        {patch.description}
+                        {typeof patch.description === "string" ? (
+                          patch.description
+                        ) : (
+                          <PortableText
+                            value={patch.description}
+                            components={descriptionComponents}
+                          />
+                        )}
                       </span>
                     )}
                   </span>
@@ -397,7 +432,10 @@ export default function PpfPatcher({ patcher, onDownload }) {
               onClick={() => onDownload?.()}
               className="mt-3 inline-block rounded-xl bg-green-600 px-4 py-2.5 font-semibold text-white shadow hover:bg-green-700"
             >
-              Baixar {result.name} ({formatBytes(result.size)})
+              Baixar ISO traduzida{" "}
+              <span className="font-normal opacity-80">
+                ({formatBytes(result.size)})
+              </span>
             </a>
             <p className="mt-3 text-xs text-gray-600 dark:text-gray-400">
               Não mova nem apague a ISO original até o download terminar: o
