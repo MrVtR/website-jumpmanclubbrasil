@@ -320,7 +320,7 @@ export default function Post(props) {
                       </a>
                       {post[image.captionKey] && (
                         <figcaption
-                          className="prose text-lg font-bold text-gray-800 dark:text-gray-400"
+                          className="prose text-center text-lg font-bold text-gray-800 dark:text-gray-400"
                           style={{
                             marginTop: "0px",
                           }}
