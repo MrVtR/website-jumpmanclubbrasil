@@ -47,9 +47,11 @@ body {
   grid-gap: 1.4rem;
 }
 
+/* Field descriptions. The line height must be above 1, or descriptions that
+   wrap onto a second line overlap. */
 [data-ui="Stack"] [data-as="div"] + [data-ui="Text"] span {
   font-size: 0.76rem;
-  line-height: calc(10 / 13);
+  line-height: 1.35;
 }
 
 /* Modals */
