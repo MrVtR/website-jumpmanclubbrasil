@@ -18,15 +18,22 @@ import ShortRichText, { hasShortRichText } from "@/components/blog/shortRichText
  * the ISO is never uploaded, and the patched ISO is assembled from slices of the
  * visitor's own file (see lib/ppf.js), so a 2 GB image is ready in seconds.
  *
+ * Items marked `separate` (e.g. an HD texture pack) are listed with the
+ * patches but never applied: when chosen, they are downloaded as they are.
+ *
  * `patcher` is the post's `ppfPatcher` field (see lib/sanity/schemas/post.js).
- * `onDownload` is called when the patched ISO is handed to the visitor (the
- * automatic download and each click on the "Baixar" button).
+ * `onDownload(target)` is called when something is handed to the visitor:
+ * target "ppfPatcher" for the patched ISO (the automatic download and each
+ * click on its button), "ppfExtra:<key>" for a separate download.
  */
 export default function PpfPatcher({ patcher, onDownload }) {
   const patches = useMemo(
     () => (patcher?.patches || []).filter((patch) => patch?.url),
     [patcher]
   );
+  // Separate downloads already started on this page, so applying again (other
+  // ISO, other options) doesn't download them again.
+  const extrasStarted = useRef(new Set());
   const expectedCrc = /^[0-9a-f]{8}$/i.test(patcher?.isoCrc32 || "")
     ? patcher.isoCrc32.toUpperCase()
     : null;
@@ -40,6 +47,9 @@ export default function PpfPatcher({ patcher, onDownload }) {
   const [progress, setProgress] = useState({ label: "", value: 0 });
   const [problems, setProblems] = useState([]);
   const [error, setError] = useState("");
+  // Separate downloads: key -> "started" (downloading by itself) or "click"
+  // (the link is a web page, e.g. Google Drive: the visitor clicks a button).
+  const [extraStatus, setExtraStatus] = useState({});
   const [result, setResult] = useState(null); // { url, name, size }
   const [dragging, setDragging] = useState(false);
 
@@ -69,14 +79,33 @@ export default function PpfPatcher({ patcher, onDownload }) {
     setError("");
   };
 
+  // Only .iso files are accepted. The file input has no `accept` filter on
+  // purpose: on phones (Android/iOS) a filter like ".iso" can grey out every
+  // file in the system picker, so tapping the ISO does nothing. The type is
+  // checked here instead.
   const chooseIso = (file) => {
     if (!file) return;
     reset();
+    const ext = file.name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] || "";
+    const wrongType =
+      ext === ".iso"
+        ? ""
+        : [".zip", ".7z", ".rar", ".gz", ".tar"].includes(ext)
+        ? "Este arquivo está compactado. Extraia a ISO de dentro dele e escolha o arquivo .iso."
+        : ext === ".chd"
+        ? "Arquivos .chd não são aceitos. Converta o CHD para ISO primeiro (por exemplo, com o chdman) e escolha o .iso."
+        : "Escolha o arquivo .iso do jogo: só ISOs são aceitas.";
+    if (wrongType) {
+      setIso(null);
+      setError(wrongType);
+      setStatus("error");
+      return;
+    }
     setIso(file);
   };
 
   const toggle = (patch) => {
-    if (patch.required) return;
+    if (patch.required && !patch.separate) return;
     reset();
     setSelected((current) => {
       const next = new Set(current);
@@ -86,7 +115,31 @@ export default function PpfPatcher({ patcher, onDownload }) {
     });
   };
 
-  const chosen = patches.filter((p) => p.required || selected.has(p._key));
+  const isChosen = (p) => (p.required && !p.separate) || selected.has(p._key);
+  const chosen = patches.filter((p) => !p.separate && isChosen(p));
+  const chosenExtras = patches.filter((p) => p.separate && isChosen(p));
+
+  // Starts the chosen separate downloads, after the ISO. A direct file link
+  // (e.g. a zip on R2) downloads in this same tab without leaving the page. A
+  // link to a web page (Google Drive, Mega...) can't: browsers only open new
+  // tabs during a click, so a button asks for that click instead.
+  async function startExtras(extras) {
+    for (const extra of extras) {
+      if (extrasStarted.current.has(extra._key)) continue;
+      extrasStarted.current.add(extra._key);
+      if (await isDirectDownload(extra.url)) {
+        const link = document.createElement("a");
+        link.href = extra.url;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        onDownload?.(`ppfExtra:${extra._key}`);
+        setExtraStatus((current) => ({ ...current, [extra._key]: "started" }));
+      } else {
+        setExtraStatus((current) => ({ ...current, [extra._key]: "click" }));
+      }
+    }
+  }
 
   const outputName = () => {
     if (patcher?.outputName) return patcher.outputName;
@@ -174,13 +227,22 @@ export default function PpfPatcher({ patcher, onDownload }) {
       setResult({ url, name, size: blob.size });
       setStatus("done");
 
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      onDownload?.();
+      // Some browsers block a download that doesn't come straight from a click
+      // (this one comes after the work above); the button below still works.
+      try {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = name;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        onDownload?.("ppfPatcher");
+      } catch (err) {
+        console.error(err);
+      }
+
+      // 4. Then the separate downloads.
+      startExtras(chosenExtras);
     } catch (err) {
       if (signal.aborted) return;
       console.error(err);
@@ -193,7 +255,7 @@ export default function PpfPatcher({ patcher, onDownload }) {
     }
   }
 
-  if (!patches.length) return null;
+  if (!patches.some((p) => !p.separate)) return null;
 
   const working = status === "working";
   const percent = Math.round(progress.value * 100);
@@ -229,7 +291,6 @@ export default function PpfPatcher({ patcher, onDownload }) {
         >
           <input
             type="file"
-            accept=".iso,.bin,.img"
             className="sr-only"
             disabled={working}
             onChange={(e) => {
@@ -263,7 +324,8 @@ export default function PpfPatcher({ patcher, onDownload }) {
       <Step number={2} title={patches.length > 1 ? "Escolha os patches" : "Patch"}>
         <ul className="space-y-2">
           {patches.map((patch) => {
-            const checked = patch.required || selected.has(patch._key);
+            const checked = isChosen(patch);
+            const locked = patch.required && !patch.separate;
             return (
               <li key={patch._key}>
                 <label
@@ -271,20 +333,25 @@ export default function PpfPatcher({ patcher, onDownload }) {
                     checked
                       ? "border-red-400 bg-red-50/60 dark:border-red-700 dark:bg-red-950/20"
                       : "border-gray-200 dark:border-gray-700"
-                  } ${patch.required || working ? "cursor-default" : "cursor-pointer"}`}
+                  } ${locked || working ? "cursor-default" : "cursor-pointer"}`}
                 >
                   <input
                     type="checkbox"
                     className="mt-1 h-4 w-4 flex-shrink-0 accent-red-600"
                     checked={checked}
-                    disabled={patch.required || working}
+                    disabled={locked || working}
                     onChange={() => toggle(patch)}
                   />
                   <span className="min-w-0">
                     <span className="font-semibold">{patch.title}</span>
-                    {patch.required && (
+                    {locked && (
                       <span className="ml-2 rounded-full bg-gray-200 px-2 py-0.5 text-xs dark:bg-gray-700">
                         obrigatório
+                      </span>
+                    )}
+                    {patch.separate && (
+                      <span className="ml-2 rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800 dark:bg-blue-900/50 dark:text-blue-200">
+                        download separado
                       </span>
                     )}
                     {patch.size > 0 && (
@@ -333,9 +400,11 @@ export default function PpfPatcher({ patcher, onDownload }) {
               ? "Escolha a ISO primeiro"
               : !chosen.length
               ? "Escolha pelo menos um patch"
-              : chosen.length > 1
-              ? `Aplicar ${chosen.length} patches`
-              : "Aplicar patch"}
+              : `${chosen.length > 1 ? `Aplicar ${chosen.length} patches` : "Aplicar patch"}${
+                  chosenExtras.length
+                    ? ` e baixar ${chosenExtras.length > 1 ? `${chosenExtras.length} extras` : "o extra"}`
+                    : ""
+                }`}
           </button>
         )}
 
@@ -397,7 +466,7 @@ export default function PpfPatcher({ patcher, onDownload }) {
             <a
               href={result.url}
               download={result.name}
-              onClick={() => onDownload?.()}
+              onClick={() => onDownload?.("ppfPatcher")}
               className="mt-3 inline-block rounded-xl bg-green-600 px-4 py-2.5 font-semibold text-white shadow hover:bg-green-700"
             >
               Baixar ISO traduzida{" "}
@@ -405,6 +474,39 @@ export default function PpfPatcher({ patcher, onDownload }) {
                 ({formatBytes(result.size)})
               </span>
             </a>
+            {chosenExtras.length > 0 && (
+              <div className="mt-4 space-y-3 border-t border-green-200 pt-4 dark:border-green-800">
+                {chosenExtras.map((extra) =>
+                  extraStatus[extra._key] === "started" ? (
+                    <p key={extra._key} className="text-sm text-gray-700 dark:text-gray-300">
+                      O download de <strong>{extra.title}</strong> já começou.{" "}
+                      <a
+                        href={extra.url}
+                        onClick={() => onDownload?.(`ppfExtra:${extra._key}`)}
+                        className="underline hover:text-green-700 dark:hover:text-green-300"
+                      >
+                        Baixar de novo
+                      </a>
+                    </p>
+                  ) : (
+                    <div key={extra._key}>
+                      <p className="text-sm text-gray-700 dark:text-gray-300">
+                        Agora baixe o extra que você escolheu:
+                      </p>
+                      <a
+                        href={extra.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => onDownload?.(`ppfExtra:${extra._key}`)}
+                        className="mt-2 inline-block rounded-xl bg-green-600 px-4 py-2.5 font-semibold text-white shadow hover:bg-green-700"
+                      >
+                        Baixar {extra.title}
+                      </a>
+                    </div>
+                  )
+                )}
+              </div>
+            )}
             <p className="mt-3 text-xs text-gray-600 dark:text-gray-400">
               Não mova nem apague a ISO original até o download terminar: o
               navegador lê dela para gerar o arquivo.
@@ -421,6 +523,29 @@ export default function PpfPatcher({ patcher, onDownload }) {
       </Step>
     </section>
   );
+}
+
+// True when `url` answers with a file to download (zip, 7z, rar...), so
+// opening it in this tab downloads it without leaving the page. False for web
+// pages (Google Drive, Mega...), for other file types a browser would show
+// instead of download, and when the server doesn't allow the check (CORS).
+async function isDirectDownload(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    const type = response.headers.get("content-type") || "";
+    return (
+      response.ok &&
+      /zip|7z|rar|tar|gzip|octet-stream|compressed/i.test(type)
+    );
+  } catch {
+    return false;
+  } finally {
+    // Only the headers were needed: stop downloading the body.
+    clearTimeout(timer);
+    controller.abort();
+  }
 }
 
 function Step({ number, title, last = false, children }) {

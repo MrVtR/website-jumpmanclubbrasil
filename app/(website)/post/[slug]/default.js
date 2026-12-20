@@ -337,13 +337,13 @@ export default function Post(props) {
                   )
               )}
             </div>
-            {post.ppfPatcher?.patches?.some(patch => patch?.url) &&
+            {post.ppfPatcher?.patches?.some(patch => patch?.url && !patch.separate) &&
               post.categories?.some(category =>
                 PATCHER_CATEGORY_SLUGS.includes(category?.slug?.current)
               ) && (
               <PpfPatcher
                 patcher={post.ppfPatcher}
-                onDownload={() => countDownload(post._id, "ppfPatcher")}
+                onDownload={target => countDownload(post._id, target || "ppfPatcher")}
               />
             )}
           </div>
